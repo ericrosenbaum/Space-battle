@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lego Space Battle</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>★ Lego Space Battle</h1>
+      <p class="tag">Rules-light tabletop space combat — the rules live in the pieces.</p>
+    </header>
+
+    <main id="app">
+      <div id="stage">
+        <canvas id="canvas"></canvas>
+        <div id="win-overlay" class="hidden">
+          <div class="win-card">
+            <h2 id="win-text">Victory!</h2>
+            <button id="btn-rematch">New Battle</button>
+          </div>
+        </div>
+      </div>
+
+      <aside id="panel">
+        <!-- BUILDER -->
+        <section id="panel-builder">
+          <h2>Build <span id="builder-who">Blue</span>'s Fleet</h2>
+          <p class="hint">
+            Click cells to add the selected part. Click a placed part to remove it.
+            Each ship needs exactly one core; pieces must connect.
+          </p>
+          <div class="meter">
+            Parts left: <strong id="parts-left">18</strong> &nbsp;|&nbsp;
+            Ships: <strong id="ship-count">0</strong>
+          </div>
+          <div id="palette"></div>
+          <p id="builder-status" class="status"></p>
+          <div class="btn-row">
+            <button id="btn-addship">+ Add Ship</button>
+            <button id="btn-clear" class="ghost">Clear</button>
+          </div>
+          <div class="btn-row">
+            <button id="btn-done" class="primary">Done →</button>
+            <button id="btn-default" class="ghost">Quick Battle (default fleets)</button>
+          </div>
+        </section>
+
+        <!-- BATTLE -->
+        <section id="panel-battle" class="hidden">
+          <div id="turn-banner">Blue's turn</div>
+          <div id="ship-info" class="card">
+            <p class="hint">Click one of your ships to select it.</p>
+          </div>
+
+          <div id="actions" class="hidden">
+            <div class="btn-row">
+              <button id="btn-rotl" title="Turn left (costs 1 engine)">⟲ Left</button>
+              <button id="btn-move" title="Move forward (costs 1 engine)">▲ Move</button>
+              <button id="btn-rotr" title="Turn right (costs 1 engine)">⟳ Right</button>
+            </div>
+            <div id="fire-controls">
+              <div class="fire-label">Fire (<span id="weapons-left">0</span> ready):</div>
+              <div class="btn-row aim">
+                <button id="fire-up" class="aim-btn">↑</button>
+                <button id="fire-left" class="aim-btn">←</button>
+                <button id="fire-down" class="aim-btn">↓</button>
+                <button id="fire-right" class="aim-btn">→</button>
+              </div>
+            </div>
+          </div>
+
+          <p id="battle-status" class="status"></p>
+          <button id="btn-endturn" class="primary wide">End Turn ⏭</button>
+          <details class="legend">
+            <summary>Piece rules</summary>
+            <ul id="legend-list"></ul>
+          </details>
+        </section>
+      </aside>
+    </main>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
