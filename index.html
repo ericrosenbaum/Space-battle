@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Space Battle — LEGO Fleet Tactics</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="hud">
+  <div id="turnBanner">
+    <span id="teamChip" class="chip"></span>
+    <span id="phaseText"></span>
+  </div>
+  <div id="hudRight">
+    <span id="roundText"></span>
+    <label id="aiToggleLabel"><input type="checkbox" id="aiToggle" checked> AI opponent</label>
+    <button id="holdFireBtn" class="hudBtn" hidden>Hold fire</button>
+    <button id="restartBtn" class="hudBtn">Restart</button>
+  </div>
+</div>
+
+<canvas id="battlefield"></canvas>
+
+<aside id="panel" hidden>
+  <h2 id="panelName"></h2>
+  <div id="panelClass"></div>
+  <div id="panelStats"></div>
+  <ul id="panelParts"></ul>
+</aside>
+
+<div id="helpBar">
+  Click a ship to activate it &middot; drag direction = new heading (clamped to turn arc), drag length = thrust distance &middot; click to lock in &middot; then click a highlighted enemy to fire &middot; Esc cancels, Space holds fire
+</div>
+
+<div id="gameOver" hidden>
+  <div id="gameOverInner">
+    <h1 id="gameOverTitle"></h1>
+    <p id="gameOverSub"></p>
+    <button id="playAgainBtn" class="hudBtn big">Rebuild &amp; play again</button>
+  </div>
+</div>
+
+<script src="js/parts.js"></script>
+<script src="js/ships.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
