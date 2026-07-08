@@ -16,22 +16,24 @@ const ctx = canvas.getContext('2d');
 /* ---------- view transform (letterboxed world -> screen) ---------- */
 
 let view = { scale: 1, ox: 0, oy: 0 };
+const DPR = Math.min(window.devicePixelRatio || 1, 2.5); // cap for mobile GPU sanity
 
 function resize() {
-  canvas.width = window.innerWidth * devicePixelRatio;
-  canvas.height = window.innerHeight * devicePixelRatio;
+  canvas.width = window.innerWidth * DPR;
+  canvas.height = window.innerHeight * DPR;
   const scale = Math.min(canvas.width / WORLD_W, canvas.height / WORLD_H);
   view.scale = scale;
   view.ox = (canvas.width - WORLD_W * scale) / 2;
   view.oy = (canvas.height - WORLD_H * scale) / 2;
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 resize();
 
 function toWorld(clientX, clientY) {
   return {
-    x: (clientX * devicePixelRatio - view.ox) / view.scale,
-    y: (clientY * devicePixelRatio - view.oy) / view.scale,
+    x: (clientX * DPR - view.ox) / view.scale,
+    y: (clientY * DPR - view.oy) / view.scale,
   };
 }
 
@@ -113,10 +115,11 @@ function updateHud() {
   roundText.textContent = `Round ${state.round}`;
   holdFireBtn.hidden = state.phase !== 'fire' || isAITurn();
 
+  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
   let txt = '';
-  if (state.phase === 'select') txt = isAITurn() ? 'enemy fleet maneuvering…' : 'select a ship to activate';
-  else if (state.phase === 'move') txt = 'plot maneuver — drag sets heading (turn arc) and distance (drive rating), click to burn';
-  else if (state.phase === 'fire') txt = state.fireTargets.length ? 'weapons hot — click a highlighted target' : 'no targets in arc';
+  if (state.phase === 'select') txt = isAITurn() ? 'enemy fleet maneuvering…' : (coarse ? 'tap a ship to activate' : 'select a ship to activate');
+  else if (state.phase === 'move') txt = coarse ? 'drag the maneuver out, release to burn' : 'plot maneuver — drag sets heading (turn arc) and distance (drive rating), click to burn';
+  else if (state.phase === 'fire') txt = state.fireTargets.length ? (coarse ? 'weapons hot — tap a highlighted target' : 'weapons hot — click a highlighted target') : 'no targets in arc';
   else if (state.phase === 'anim') txt = 'executing…';
   phaseText.textContent = txt;
 }
@@ -136,6 +139,7 @@ function showPanel(ship) {
     const li = document.createElement('li');
     const frac = p.hp / p.maxHp;
     if (p.hp <= 0) li.className = 'dead';
+    else if (frac < 1) li.className = 'hurt';
     const hue = Math.round(frac * 110);
     li.innerHTML = `<span style="width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</span>` +
       `<span class="hpBar"><span class="hpFill" style="width:${Math.max(0, frac) * 100}%;background:hsl(${hue},70%,50%)"></span></span>`;
@@ -497,18 +501,36 @@ function aiActivate() {
   };
 }
 
-/* ---------- input ---------- */
+/* ---------- input: mouse and touch through pointer events ----------
+   Mouse keeps the desktop flow (click to select, glide, click to burn).
+   Touch is drag-native: press your ship, drag the maneuver out, release
+   to burn. A release that plots nothing keeps the ship selected so you
+   can drag again. */
 
-canvas.addEventListener('mousemove', (e) => {
+let touchDrag = false;
+
+function pickShip(w, slopPx, pred) {
+  const slop = (slopPx * DPR) / view.scale; // css px -> world units
+  let best = null, bestD = Infinity;
+  for (const s of state.ships) {
+    if (!s.alive || (pred && !pred(s))) continue;
+    const d = dist(s, w);
+    if (d < s.radius + slop && d < bestD) { best = s; bestD = d; }
+  }
+  return best;
+}
+
+const isRealManeuver = (g) => g && (g.dist >= 6 || Math.abs(g.delta) >= (3 * Math.PI) / 180);
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!e.isPrimary) return;
   const w = toWorld(e.clientX, e.clientY);
   state.mouse = w;
-  if (state.phase === 'move' && state.selected) {
+  const isTouch = e.pointerType === 'touch';
+  if (state.phase === 'move' && state.selected && (!isTouch || touchDrag)) {
     state.ghost = computeGhost(state.selected, w.x, w.y);
-  } else if (state.phase === 'select' || state.phase === 'fire') {
-    let hov = null;
-    for (const s of state.ships) {
-      if (s.alive && dist(s, w) < s.radius + 6) { hov = s; break; }
-    }
+  } else if (!isTouch && (state.phase === 'select' || state.phase === 'fire')) {
+    const hov = pickShip(w, 6);
     if (hov !== state.hovered) {
       state.hovered = hov;
       showPanel(hov || state.selected);
@@ -516,34 +538,72 @@ canvas.addEventListener('mousemove', (e) => {
   }
 });
 
-canvas.addEventListener('click', (e) => {
+canvas.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary) return;
+  e.preventDefault();
   if (isAITurn() && state.phase !== 'gameover') return;
+  const isTouch = e.pointerType === 'touch';
+  const slop = isTouch ? 22 : 6;
   const w = toWorld(e.clientX, e.clientY);
 
   if (state.phase === 'select') {
-    for (const s of state.ships) {
-      if (s.alive && s.team === state.currentTeam && !s.activated && dist(s, w) < s.radius + 6) {
-        state.selected = s;
-        state.phase = 'move';
-        state.ghost = computeGhost(s, w.x, w.y);
-        showPanel(s);
-        updateHud();
-        return;
+    const own = pickShip(w, slop, (s) => s.team === state.currentTeam && !s.activated);
+    if (own) {
+      state.selected = own;
+      state.phase = 'move';
+      state.ghost = computeGhost(own, w.x, w.y);
+      showPanel(own);
+      updateHud();
+      if (isTouch) {
+        touchDrag = true;
+        canvas.setPointerCapture(e.pointerId);
       }
+      return;
+    }
+    if (isTouch) {
+      // tap anything else to inspect it
+      const any = pickShip(w, slop);
+      state.hovered = any;
+      showPanel(any);
     }
   } else if (state.phase === 'move' && state.selected) {
-    if (state.ghost && state.ghost.valid) {
+    if (isTouch) {
+      // switching to a different unactivated ship?
+      const other = pickShip(w, slop, (s) => s.team === state.currentTeam && !s.activated && s !== state.selected);
+      if (other) {
+        state.selected = other;
+        showPanel(other);
+      }
+      touchDrag = true;
+      canvas.setPointerCapture(e.pointerId);
+      state.ghost = computeGhost(state.selected, w.x, w.y);
+    } else if (state.ghost && state.ghost.valid) {
       commitMove(state.selected, state.ghost);
       state.ghost = null;
     }
   } else if (state.phase === 'fire' && state.selected) {
-    for (const t of state.fireTargets) {
-      if (dist(t, w) < t.radius + 10) {
-        fireAt(state.selected, t);
-        return;
-      }
-    }
+    const t = pickShip(w, slop + 6, (s) => state.fireTargets.includes(s));
+    if (t) fireAt(state.selected, t);
   }
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  if (!e.isPrimary || e.pointerType !== 'touch' || !touchDrag) return;
+  touchDrag = false;
+  if (state.phase !== 'move' || !state.selected) return;
+  const g = state.ghost;
+  if (g && g.valid && isRealManeuver(g)) {
+    commitMove(state.selected, g);
+    state.ghost = null;
+  } else {
+    // nothing plotted — keep the ship selected, show its reach, drag again
+    state.ghost = null;
+  }
+});
+
+canvas.addEventListener('pointercancel', () => {
+  touchDrag = false;
+  if (state.phase === 'move') state.ghost = null;
 });
 
 canvas.addEventListener('contextmenu', (e) => {
@@ -604,7 +664,7 @@ function drawShip(s, now, ghostAlpha) {
   ctx.restore();
 }
 
-function drawGhost(s, g, now) {
+function drawEnvelope(s, valid) {
   // reachable envelope: wedge between the turn-arc extremes out to max thrust
   const maxTurn = s.maxTurnRad();
   const maxMove = s.maxMove();
@@ -613,13 +673,19 @@ function drawGhost(s, g, now) {
   ctx.moveTo(s.x, s.y);
   ctx.arc(s.x, s.y, maxMove, s.angle - maxTurn, s.angle + maxTurn);
   ctx.closePath();
-  ctx.fillStyle = g.valid ? 'rgba(90,150,255,0.07)' : 'rgba(255,90,80,0.07)';
+  ctx.fillStyle = valid ? 'rgba(90,150,255,0.07)' : 'rgba(255,90,80,0.07)';
   ctx.fill();
-  ctx.strokeStyle = g.valid ? 'rgba(120,170,255,0.35)' : 'rgba(255,110,100,0.4)';
+  ctx.strokeStyle = valid ? 'rgba(120,170,255,0.35)' : 'rgba(255,110,100,0.4)';
   ctx.setLineDash([5, 5]);
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawGhost(s, g, now) {
+  drawEnvelope(s, g.valid);
+  ctx.save();
 
   // plotted path: curve out of the current heading into the new one
   ctx.beginPath();
@@ -718,9 +784,10 @@ function render(now) {
     }
   }
 
-  // move plot
-  if (state.phase === 'move' && state.selected && state.ghost) {
-    drawGhost(state.selected, state.ghost, now);
+  // move plot (envelope alone while a touch player hasn't started a drag)
+  if (state.phase === 'move' && state.selected) {
+    if (state.ghost) drawGhost(state.selected, state.ghost, now);
+    else drawEnvelope(state.selected, true);
   }
 
   // beams and explosion rings

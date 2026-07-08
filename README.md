@@ -35,6 +35,17 @@ Open `index.html` in a browser. No build step, no dependencies.
   to turn in place; Esc / right-click cancels.
 - **Fire:** enemies inside a live weapon's range *and* firing arc pulse red.
   Click one to shoot everything that bears; Space/Enter holds fire.
+
+### Touch (iOS / Android)
+
+The game is fully playable on phones and tablets — landscape recommended.
+
+- **Press your ship and drag** the maneuver out; the wedge, path and
+  readout follow your finger. **Release to burn.** Releasing without
+  plotting anything keeps the ship selected so you can drag again.
+- **Tap a pulsing enemy** to fire; the **Hold fire** button skips shooting.
+- Tap any ship between activations to inspect it. On small screens the
+  parts readout lists only damaged and destroyed bricks.
 - Rounds continue until one fleet is reduced to bricks. Toggle **AI
   opponent** off for hot-seat play.
 
